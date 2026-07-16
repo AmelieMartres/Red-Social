@@ -1,0 +1,181 @@
+import 'package:flutter/material.dart';
+
+class LoginScreen extends StatelessWidget {
+  const LoginScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const Color rosaNeon = Color(0xFFFF409F);
+    const Color violetaMingle = Color(0xFF7B2CBF);
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF9F8FD),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              height: MediaQuery.of(context).size.height * 0.32,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [violetaMingle, rosaNeon],
+                ),
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(50),
+                  bottomRight: Radius.circular(50),
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    top: 40,
+                    left: 16,
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back, color: Colors.white),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                  Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox(height: 20),
+                        Container(
+                          width: 60,
+                          height: 60,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Icon(Icons.all_inclusive, color: violetaMingle, size: 35),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text("Bienvenido de nuevo", style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold)),
+                        const Text("Ingresá a tu cuenta de Mingle", style: TextStyle(color: Colors.white70, fontSize: 14)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 30),
+            // Formulario de login
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("EMAIL", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: violetaMingle)),
+                  const SizedBox(height: 6),
+                  _buildTextField("tu@email.com", Icons.email_outlined, false),
+                  const SizedBox(height: 20),
+                  const Text("CONTRASEÑA", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: violetaMingle)),
+                  const SizedBox(height: 6),
+                  _buildTextField("••••••••", Icons.lock_outline, true),
+                  
+                  // Olvidaste contraseña
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.pushNamed(context, '/forgot'),
+                      child: const Text("¿Olvidaste tu contraseña?", style: TextStyle(color: rosaNeon, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  // Botón Iniciar Sesión
+                  Container(
+                    width: double.infinity,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [rosaNeon, violetaMingle]),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: ElevatedButton(
+                      onPressed: () {
+                      Navigator.pushNamedAndRemoveUntil(
+                        context, 
+                       '/main_app', 
+                        (route) => false,
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      ),
+                      child: const Text("Iniciar sesión", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+                  // Divisor O continuá con
+                  const Row(
+                    children: [
+                      Expanded(child: Divider()),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 12),
+                        child: Text("O continuá con", style: TextStyle(color: Colors.grey)),
+                      ),
+                      Expanded(child: Divider()),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  // Botones Sociales (Mockup)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      _buildSocialButton("G", Colors.red),
+                      _buildSocialButton("f", Colors.blue.shade800),
+                      _buildSocialButton("📞", Colors.purple),
+                    ],
+                  ),
+                  const SizedBox(height: 30),
+                  // Link registrarse
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text("¿No tenés cuenta? ", style: TextStyle(color: Colors.grey)),
+                      GestureDetector(
+                        onTap: () => Navigator.pushReplacementNamed(context, '/registro'),
+                        child: const Text("Registrate", style: TextStyle(color: rosaNeon, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTextField(String hint, IconData icon, bool esPassword) {
+    return TextField(
+      obscureText: esPassword,
+      decoration: InputDecoration(
+        hintText: hint,
+        prefixIcon: Icon(icon, color: Colors.purple.shade300),
+        suffixIcon: esPassword ? Icon(Icons.visibility_outlined, color: Colors.purple.shade300) : null,
+        filled: true,
+        fillColor: const Color(0xFFF1EAFA),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+      ),
+    );
+  }
+
+  Widget _buildSocialButton(String text, Color color) {
+    return Container(
+      width: 80,
+      height: 50,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFEFEFEF)),
+      ),
+      alignment: Alignment.center,
+      child: Text(text, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
+    );
+  }
+}
