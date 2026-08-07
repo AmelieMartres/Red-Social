@@ -1,0 +1,19 @@
+Semana 1: Unir Base de Datos y Maquetar Pantalla "Editar Perfil"
+- Lograr que los datos del perfil y los enlaces se lean y guarden directamente en la base de datos local.
+- Nueva Pantalla en Código - Editar Perfil: Programar la interfaz para que el usuario pueda cambiar su avatar, editar su biografía corta y gestionar su lista de redes (agregar, reordenar o eliminar links).
+- Redirección de Enlaces: Probar que al tocar cada tarjeta de red social, se abra la app externa o el navegador móvil.
+
+Semana 2: Pantallas de Configuración y Detalle de Usuario
+- Nueva Pantalla en Código - "Ver Perfil de Amigo": Crear la vista simplificada que se abre cuando buscás a alguien, mostrando su tarjeta digital unificada y el botón para copiar su link o seguirlo.
+- Nueva Pantalla en Código - "Ajustes / Configuración": Maquetar una vista sencilla con opciones para editar la cuenta, gestionar privacidad, ver los Términos y Condiciones y cerrar sesión.
+- Buscador Funcional: Conectar la pantalla de Búsqueda con la base de datos para filtrar usuarios reales por su @nombre.
+
+Semana 3: Pantallas de Estado Vacío y Flujo de Navegación
+- Nueva Pantalla en Código: Diseñar la vista que aparece cuando un usuario nuevo entra a su perfil y aún no cargó ninguna red social.
+- Navegación e Integración: Conectar el flujo completo entre todas las pantallas (Pantalla Principal, Editar Perfil, Ver Perfil de Amigo, Configuración) asegurando transiciones fluidas.
+- Acción de Compartir: Programar la función del botón "Compartir mi Mingle" para copiar la URL única (mingle.app/usuario) al portapapeles del celular.
+
+Semana 4: Pruebas Integrales y Cierre del Proyecto
+- Prueba de Flujo de Extremo a Extremo: Recorrer todas las pantallas desarrolladas: Crear cuenta, ir a Ajustes, agregar redes en Editar Perfil, buscar un amigo, abrir uno de sus enlaces unificados.
+- Verificar que las nuevas pantallas respeten los colores de la marca (degradados fucsia/violeta) y las tipografías de los mockups.
+- Preparación de Entrega: Sacar capturas de todo el mapa de pantallas funcionando para el informe final y armar la presentación del equipo.
