@@ -1,0 +1,204 @@
+1.	ABM de Usuarios (usuarioController.js + usuarioRoutes.js): alta (registro con validación de contraseña y email), baja (eliminar cuenta) y modificación (editar perfil/contraseña)
+
+// ===========================================================================
+// ABM DE USUARIOS - Mingle (Red Social)
+// Prisma Innovación SRL
+// -----------------------------------------------------------------------
+// Basado en el modelo MR del proyecto:
+// USUARIO(id_usuario PK, nombre, apellido, email, password_hash, bio_descripcion)
+// -----------------------------------------------------------------------
+// Stack: Node.js + Express + API asincrónica por promesas (mysql2/pg, a elección)
+// ===========================================================================
+
+const bcrypt = require('bcrypt');
+const db = require('../config/db'); // conexión a la base de datos
+
+// ---------------------------------------------------------------------
+// ALTA: Registrar nuevo usuario
+// POST /api/usuarios
+// ---------------------------------------------------------------------
+exports.createUsuario = async (req, res) => {
+    const { nombre, apellido, email, password, bio_descripcion } = req.body;
+
+    // Validaciones mínimas
+    if (!nombre || !apellido || !email || !password) {
+        return res.status(400).json({
+            success: false,
+            message: 'Los campos nombre, apellido, email y contraseña son obligatorios'
+        });
+    }
+
+    // Contraseña: mínimo 8 caracteres, una mayúscula, una minúscula y un número
+    const pwdRegex = /^(?=.[a-z])(?=.[A-Z])(?=.*\d).{8,}$/;
+    if (!pwdRegex.test(password)) {
+        return res.status(400).json({
+            success: false,
+            message: 'La contraseña debe tener al menos 8 caracteres, incluir una mayúscula, una minúscula y un número.'
+        });
+    }
+
+    // Email con formato válido
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+        return res.status(400).json({ success: false, message: 'El formato del email no es válido.' });
+    }
+
+    try {
+        // Verificar email duplicado
+        const [existentes] = await db.query('SELECT id_usuario FROM usuario WHERE email = ?', [email]);
+        if (existentes.length > 0) {
+            return res.status(409).json({ success: false, message: 'El email ya está registrado' });
+        }
+
+        // Hashear contraseña antes de guardar (nunca se guarda en texto plano)
+        const password_hash = await bcrypt.hash(password, 10);
+
+        const [result] = await db.query(
+            `INSERT INTO usuario (nombre, apellido, email, password_hash, bio_descripcion)
+             VALUES (?, ?, ?, ?, ?)`,
+            [nombre, apellido, email, password_hash, bio_descripcion || null]
+        );
+
+        return res.status(201).json({
+            success: true,
+            message: 'Usuario creado correctamente',
+            id_usuario: result.insertId
+        });
+    } catch (error) {
+        console.error('Error al crear usuario:', error);
+        return res.status(500).json({ success: false, message: 'Error al crear el usuario' });
+    }
+};
+
+// ---------------------------------------------------------------------
+// MODIFICACIÓN: Editar datos de usuario (perfil / bio / contraseña)
+// PUT /api/usuarios/:id
+// ---------------------------------------------------------------------
+exports.updateUsuario = async (req, res) => {
+    const { id } = req.params;
+    const { nombre, apellido, email, password, bio_descripcion } = req.body;
+
+    try {
+        // Verificar que el usuario existe
+        const [usuarios] = await db.query('SELECT * FROM usuario WHERE id_usuario = ?', [id]);
+        if (usuarios.length === 0) {
+            return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+        }
+
+        // Si se está cambiando el email, validar que no esté en uso por otro usuario
+        if (email) {
+            const [emailEnUso] = await db.query(
+                'SELECT id_usuario FROM usuario WHERE email = ? AND id_usuario != ?',
+                [email, id]
+            );
+            if (emailEnUso.length > 0) {
+                return res.status(409).json({ success: false, message: 'El email ya está en uso por otro usuario' });
+            }
+        }
+
+        // Si se envía nueva contraseña, aplicar las mismas reglas que en el alta
+        let password_hash = usuarios[0].password_hash;
+        if (password) {
+            const pwdRegex = /^(?=.[a-z])(?=.[A-Z])(?=.*\d).{8,}$/;
+            if (!pwdRegex.test(password)) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'La contraseña debe tener al menos 8 caracteres, incluir una mayúscula, una minúscula y un número.'
+                });
+            }
+            password_hash = await bcrypt.hash(password, 10);
+        }
+
+        await db.query(
+            `UPDATE usuario
+             SET nombre = ?, apellido = ?, email = ?, password_hash = ?, bio_descripcion = ?
+             WHERE id_usuario = ?`,
+            [
+                nombre || usuarios[0].nombre,
+                apellido || usuarios[0].apellido,
+                email || usuarios[0].email,
+                password_hash,
+                bio_descripcion !== undefined ? bio_descripcion : usuarios[0].bio_descripcion,
+                id
+            ]
+        );
+
+        return res.json({ success: true, message: 'Usuario actualizado correctamente' });
+    } catch (error) {
+        console.error('Error al actualizar usuario:', error);
+        return res.status(500).json({ success: false, message: 'Error al actualizar el usuario' });
+    }
+};
+
+// ---------------------------------------------------------------------
+// BAJA: Eliminar cuenta de usuario
+// DELETE /api/usuarios/:id
+// ---------------------------------------------------------------------
+exports.deleteUsuario = async (req, res) => {
+    const { id } = req.params;
+
+    try {
+        // Verificar que existe antes de borrar
+        const [usuarios] = await db.query('SELECT nombre, apellido FROM usuario WHERE id_usuario = ?', [id]);
+        if (usuarios.length === 0) {
+            return res.status(404).json({ success: false, message: 'Usuario no encontrado' });
+        }
+        const usuario = usuarios[0];
+
+        // Elimina el usuario. Las tablas relacionadas (Notificacion, Contenido_Multimedia,
+        // Red_Indexada, Mensaje) deben tener ON DELETE CASCADE para mantener la integridad.
+        const [result] = await db.query('DELETE FROM usuario WHERE id_usuario = ?', [id]);
+
+        if (result.affectedRows === 0) {
+            return res.status(500).json({ success: false, message: 'No se pudo eliminar el usuario' });
+        }
+
+        return res.json({
+            success: true,
+            message: Usuario ${usuario.nombre} ${usuario.apellido} eliminado correctamente
+        });
+    } catch (error) {
+        console.error('Error al eliminar usuario:', error);
+        return res.status(500).json({ success: false, message: 'Error al eliminar el usuario' });
+    }
+};
+
+// ---------------------------------------------------------------------
+// (Extra) CONSULTA: Buscar / listar usuarios
+// GET /api/usuarios?buscar=texto
+// ---------------------------------------------------------------------
+exports.getUsuarios = async (req, res) => {
+    const { buscar } = req.query;
+
+    try {
+        let query = 'SELECT id_usuario, nombre, apellido, email, bio_descripcion FROM usuario';
+        const params = [];
+
+        if (buscar) {
+            query += ' WHERE nombre LIKE ? OR apellido LIKE ? OR email LIKE ?';
+            const like = %${buscar}%;
+            params.push(like, like, like);
+        }
+
+        const [usuarios] = await db.query(query, params);
+        return res.json({ success: true, data: usuarios });
+    } catch (error) {
+        console.error('Error al buscar usuarios:', error);
+        return res.status(500).json({ success: false, message: 'Error al buscar usuarios' });
+    }
+};
+
+
+// ===========================================================================
+// RUTAS - ABM de Usuarios (Mingle)
+// ===========================================================================
+const express = require('express');
+const router = express.Router();
+const usuarioController = require('../controllers/usuarioController');
+
+router.post('/usuarios', usuarioController.createUsuario);       // Alta
+router.get('/usuarios', usuarioController.getUsuarios);          // Consulta / búsqueda
+router.put('/usuarios/:id', usuarioController.updateUsuario);    // Modificación
+router.delete('/usuarios/:id', usuarioController.deleteUsuario); // Baja
+
+module.exports = router;
