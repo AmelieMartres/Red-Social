@@ -1,7 +1,73 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'olvide_contrasena_screen.dart';
 
-class LoginScreen extends StatelessWidget {
+class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  // 🎮 Controladores para leer el Mail y la Contraseña
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+
+  // 🔄 Estado para controlar cuándo mostrar la ruedita de carga
+  bool _estaCargando = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  // 🔐 Función lógica para autenticar contra Firebase
+  void _iniciarSesion() async {
+    if (_emailController.text.trim().isEmpty || _passwordController.text.trim().isEmpty) {
+      _mostrarError('Por favor, completa todos los campos.');
+      return;
+    }
+
+    setState(() { _estaCargando = true; });
+
+    try {
+      // 1. Validar las credenciales en Authentication
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
+
+      // 2. Si es exitoso, redireccionar al home destruyendo el historial
+      if (mounted) {
+        Navigator.pushNamedAndRemoveUntil(context, '/main_app', (route) => false);
+      }
+
+    } on FirebaseAuthException catch (e) {
+      // 3. Manejar errores típicos de login
+      String mensajeError = 'Ocurrió un error inesperado.';
+      if (e.code == 'user-not-found' || e.code == 'wrong-password') {
+        mensajeError = 'Correo o contraseña incorrectos.';
+      } else if (e.code == 'invalid-email') {
+        mensajeError = 'El formato del correo no es válido.';
+      }
+
+      _mostrarError(mensajeError);
+
+    } finally {
+      if (mounted) {
+        setState(() { _estaCargando = false; });
+      }
+    }
+  }
+
+  void _mostrarError(String mensaje) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(mensaje), backgroundColor: Colors.redAccent),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +127,6 @@ class LoginScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 30),
-            // Formulario de login
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Column(
@@ -69,22 +134,35 @@ class LoginScreen extends StatelessWidget {
                 children: [
                   const Text("EMAIL", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: violetaMingle)),
                   const SizedBox(height: 6),
-                  _buildTextField("tu@email.com", Icons.email_outlined, false),
+                  _buildTextField(_emailController, "tu@email.com", Icons.email_outlined, false),
                   const SizedBox(height: 20),
                   const Text("CONTRASEÑA", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: violetaMingle)),
                   const SizedBox(height: 6),
-                  _buildTextField("••••••••", Icons.lock_outline, true),
+                  _buildTextField(_passwordController, "••••••••", Icons.lock_outline, true),
                   
-                  // Olvidaste contraseña
                   Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => Navigator.pushNamed(context, '/forgot'),
-                      child: const Text("¿Olvidaste tu contraseña?", style: TextStyle(color: rosaNeon, fontWeight: FontWeight.w600)),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  // Botón Iniciar Sesión
+  alignment: Alignment.centerRight,
+  child: TextButton(
+    onPressed: () {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const OlvideContrasenaScreen(),
+        ),
+      );
+    },
+    child: const Text(
+      "¿Olvidaste tu contraseña?",
+      style: TextStyle(
+        color: Color(0xFF7B2CBF), // El violeta característico de Mingle
+        fontWeight: FontWeight.w600,
+        fontSize: 14,
+      ),
+    ),
+  ),
+),
+                  
+                  // Botón Iniciar Sesión dinámico con Ruedita de carga
                   Container(
                     width: double.infinity,
                     height: 56,
@@ -93,23 +171,18 @@ class LoginScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: ElevatedButton(
-                      onPressed: () {
-                      Navigator.pushNamedAndRemoveUntil(
-                        context, 
-                       '/main_app', 
-                        (route) => false,
-                        );
-                      },
+                      onPressed: _estaCargando ? null : _iniciarSesion,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       ),
-                      child: const Text("Iniciar sesión", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                      child: _estaCargando 
+                        ? const CircularProgressIndicator(color: Colors.white)
+                        : const Text("Iniciar sesión", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                     ),
                   ),
                   const SizedBox(height: 30),
-                  // Divisor O continuá con
                   const Row(
                     children: [
                       Expanded(child: Divider()),
@@ -121,7 +194,6 @@ class LoginScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  // Botones Sociales (Mockup)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
@@ -131,7 +203,6 @@ class LoginScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 30),
-                  // Link registrarse
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -151,8 +222,9 @@ class LoginScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTextField(String hint, IconData icon, bool esPassword) {
+  Widget _buildTextField(TextEditingController controller, String hint, IconData icon, bool esPassword) {
     return TextField(
+      controller: controller,
       obscureText: esPassword,
       decoration: InputDecoration(
         hintText: hint,
@@ -178,4 +250,4 @@ class LoginScreen extends StatelessWidget {
       child: Text(text, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
     );
   }
-}
+} 
