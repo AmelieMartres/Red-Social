@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+
+// Screens
+import 'screens/bienvenida.dart';
+import 'screens/login.dart';
+import 'screens/registro.dart';
+import 'screens/main_navigation_screen.dart';
+import 'screens/editar_perfil.dart';
+
+// Services
+import 'screens/notification_service.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 1. Inicializar Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // 2. Inicializar Servicio de Notificaciones Locales (debe ir ANTES de runApp)
+  await NotificationService.init();
+
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Mingle',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        fontFamily: 'Circular',
+        useMaterial3: true,
+      ),
+
+      // ADAPTACIÓN AUTOMÁTICA GLOBAL (Contenedor para responsividad en Web/Desktop)
+      builder: (context, child) {
+        return Scaffold(
+          backgroundColor: const Color(0xFFF4F3F9),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 650),
+              child: child ?? const SizedBox(),
+            ),
+          ),
+        );
+      },
+
+      initialRoute: '/',
+      routes: {
+        '/': (context) => const BienvenidaScreen(),
+        '/login': (context) => const LoginScreen(),
+        '/registro': (context) => const RegistroScreen(),
+        '/main_app': (context) => const MainNavigationScreen(),
+        '/editar_perfil': (context) => const EditarPerfilScreen(),
+      },
+    );
+  }
+}
+
+// Clase modelo estática temporal para simular guardado y autorelleno en memoria local
+class UsuarioSesion {
+  static String nombre = 'Ana García';
+  static String usuario = 'ana.garcia';
+  static String descripcion = '✨ Diseñadora UX | Amante del café ☕ | Madrid 📍';
+  static String ubicacion = 'Madrid, España';
+  static String link = 'mingle.app/ana';
+  static String posts = '87';
+  static String seguidores = '1.2k';
+  static String siguiendo = '340';
+
+  // Método para resetear todo a vacío si es un registro nuevo
+  static void inicializarVacio(String nuevoNombre, String nuevoUsuario) {
+    nombre = nuevoNombre;
+    usuario = nuevoUsuario;
+    descripcion = '';
+    ubicacion = '';
+    link = '';
+    posts = '0';
+    seguidores = '0';
+    seguidores = '0';
+  }
+
+  // Método para simular la persistencia del usuario predeterminado en Login
+  static void cargarUsuarioExistente() {
+    nombre = 'Ana García';
+    usuario = 'ana.garcia';
+    descripcion = '✨ Diseñadora UX | Amante del café ☕ | Madrid 📍';
+    ubicacion = 'Madrid, España';
+    link = 'mingle.app/ana';
+    posts = '87';
+    seguidores = '1.2k';
+    seguidores = '340';
+  }
+}
