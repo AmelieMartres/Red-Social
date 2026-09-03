@@ -1,0 +1,35 @@
+import 'dart:io';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+class ProfileService {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FirebaseStorage _storage = FirebaseStorage.instance;
+
+  Future<String?> subirFotoPerfil(File imagen) async {
+    try {
+      String? uid = _auth.currentUser?.uid;
+      if (uid == null) return null;
+
+      // Subir archivo a Firebase Storage
+      Reference ref = _storage.ref().child('perfiles').child('$uid.jpg');
+      UploadTask uploadTask = ref.putFile(imagen);
+      TaskSnapshot snapshot = await uploadTask;
+
+      // Obtener la URL pública
+      String downloadUrl = await snapshot.ref.getDownloadURL();
+
+      // Guardar la URL en la colección de usuarios
+      await _firestore.collection('users').doc(uid).set({
+        'fotoUrl': downloadUrl,
+      }, SetOptions(merge: true));
+
+      return downloadUrl;
+    } catch (e) {
+      print("Error al subir la foto de perfil: $e");
+      return null;
+    }
+  }
+}
