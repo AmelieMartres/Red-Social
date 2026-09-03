@@ -1,0 +1,524 @@
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'perfil_usuario_screen.dart'; 
+import 'lista_usuarios_screen.dart';
+import 'feed.dart'; 
+import 'crear_post_screen.dart'; 
+import 'notificaciones_screen.dart';
+import 'notification_service.dart';
+
+class MainNavigationScreen extends StatefulWidget {
+  const MainNavigationScreen({super.key});
+
+  @override
+  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
+}
+
+class _MainNavigationScreenState extends State<MainNavigationScreen> {
+  int _currentIndex = 0; // Feed/Inicio como pantalla inicial
+
+  final Color rosaNeon = const Color(0xFFFF409F);
+  final Color violetaMingle = const Color(0xFF7B2CBF);
+  final Color fondoGrisClaro = const Color(0xFFF4F3F9);
+
+  final TextEditingController _searchController = TextEditingController();
+  String _busquedaQuery = "";
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _abrirEnlace(String url) async {
+    if (url.isEmpty) return;
+    
+    String urlFormateada = url;
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      if (url.startsWith('@')) {
+        urlFormateada = 'https://instagram.com/${url.substring(1)}';
+      } else {
+        urlFormateada = 'https://$url';
+      }
+    }
+
+    final Uri uri = Uri.parse(urlFormateada);
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("No se pudo redirigir al enlace: $url"), backgroundColor: Colors.redAccent),
+        );
+      }
+    }
+  }
+
+  String _obtenerIniciales(String nombreCompleto) { 
+    if (nombreCompleto.trim().isEmpty) return "U";
+    List<String> partes = nombreCompleto.trim().split(" ");
+    if (partes.length > 1 && partes[1].isNotEmpty) {
+      return (partes[0][0] + partes[1][0]).toUpperCase();
+    }
+    return partes[0][0].toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String? uidActual = FirebaseAuth.instance.currentUser?.uid;
+
+    return Scaffold(
+      floatingActionButton: _currentIndex == 0
+    ? FloatingActionButton(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const CrearPostScreen(),
+            ),
+          );
+        },
+        backgroundColor: rosaNeon,
+        elevation: 4,
+        child: const Icon(Icons.add, color: Colors.white, size: 28),
+      )
+    : null,
+      backgroundColor: fondoGrisClaro,
+      appBar: AppBar(
+        title: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.all_inclusive, color: Colors.white, size: 24),
+            SizedBox(width: 8),
+            Text(
+              'Mingle',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
+            ),
+          ],
+        ),
+        centerTitle: true,
+        automaticallyImplyLeading: false,
+        actions: [
+          StreamBuilder<QuerySnapshot>(
+            stream: uidActual == null
+                ? null
+                : FirebaseFirestore.instance
+                    .collection('users')
+                    .doc(uidActual)
+                    .collection('notificaciones')
+                    .where('leido', isEqualTo: false)
+                    .snapshots(),
+            builder: (context, snapshot) {
+              final bool tieneSinLeer =
+                  snapshot.hasData && snapshot.data!.docs.isNotEmpty;
+
+              return IconButton(
+                icon: Badge(
+                  isLabelVisible: tieneSinLeer,
+                  smallSize: 10,
+                  backgroundColor: Colors.redAccent,
+                  child: const Icon(
+                    Icons.notifications_none_outlined,
+                    color: Colors.white,
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const NotificacionesScreen(),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [violetaMingle, rosaNeon],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+      ),
+      body: uidActual == null 
+          ? const Center(child: Text("Iniciá sesión nuevamente.")) 
+          : IndexedStack(
+              index: _currentIndex,
+              children: [
+                const FeedScreen(),
+                _buildBuscarView(),
+                _buildPerfilRealView(uidActual),
+              ],
+            ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(30),
+            topRight: Radius.circular(30),
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8),
+            child: BottomNavigationBar(
+              currentIndex: _currentIndex,
+              onTap: (index) => setState(() => _currentIndex = index),
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              selectedItemColor: violetaMingle,
+              unselectedItemColor: Colors.grey.shade400,
+              showUnselectedLabels: true,
+              type: BottomNavigationBarType.fixed,
+              items: [
+                BottomNavigationBarItem(
+                  icon: _currentIndex == 0 ? _buildActiveIcon(Icons.home) : const Icon(Icons.home_outlined, size: 28),
+                  label: 'Inicio',
+                ),
+                BottomNavigationBarItem(
+                  icon: _currentIndex == 1 ? _buildActiveIcon(Icons.search) : const Icon(Icons.search, size: 28),
+                  label: 'Buscar',
+                ),
+                BottomNavigationBarItem(
+                  icon: _currentIndex == 2 ? _buildActiveIcon(Icons.person) : const Icon(Icons.person_outline, size: 28),
+                  label: 'Perfil',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActiveIcon(IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: BoxDecoration(
+        color: rosaNeon.withAlpha(51),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Icon(icon, color: rosaNeon, size: 26),
+    );
+  }
+
+  // === 🔍 VISTA DE BÚSQUEDA ===
+  Widget _buildBuscarView() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: TextField(
+            controller: _searchController,
+            onChanged: (val) {
+              setState(() {
+                _busquedaQuery = val.trim().toLowerCase();
+              });
+            },
+            decoration: InputDecoration(
+              hintText: 'Buscar por nombre o @usuario...',
+              prefixIcon: Icon(Icons.search, color: violetaMingle),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _busquedaQuery = "";
+                        });
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 20),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(25),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(25),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(25),
+                borderSide: BorderSide(color: rosaNeon, width: 2),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance.collection('users').snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return Center(child: Text("Error: ${snapshot.error}"));
+              }
+              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                return const Center(child: Text("No hay usuarios registrados en la base de datos."));
+              }
+
+              final String? currentUid = FirebaseAuth.instance.currentUser?.uid;
+
+              final docs = snapshot.data!.docs.where((doc) {
+                if (doc.id == currentUid) return false;
+
+                final data = doc.data() as Map<String, dynamic>;
+                
+                final String nombreComp = (data['nombreCompleto'] ?? '').toString().toLowerCase();
+                final String nombre = (data['nombre'] ?? '').toString().toLowerCase();
+                final String usuario = (data['usuario'] ?? '').toString().toLowerCase();
+                final String email = (data['email'] ?? '').toString().toLowerCase();
+
+                if (_busquedaQuery.isEmpty) return true;
+
+                return nombreComp.contains(_busquedaQuery) || 
+                       nombre.contains(_busquedaQuery) || 
+                       usuario.contains(_busquedaQuery) ||
+                       email.contains(_busquedaQuery);
+              }).toList();
+
+              if (docs.isEmpty) {
+                return const Center(child: Text("No se encontraron resultados para tu búsqueda."));
+              }
+
+              return ListView.builder(
+                itemCount: docs.length,
+                itemBuilder: (context, index) {
+                  final data = docs[index].data() as Map<String, dynamic>;
+                  final String nombre = data['nombreCompleto'] ?? data['nombre'] ?? 'Usuario Mingle';
+                  final String usuario = data['usuario'] ?? 'sin_usuario';
+                  final String iniciales = _obtenerIniciales(nombre);
+
+                  return Card(
+                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    elevation: 0,
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: violetaMingle,
+                        child: Text(iniciales, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      ),
+                      title: Text(nombre, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      subtitle: Text("@$usuario"),
+                      trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey.shade400),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => PerfilUsuarioScreen(uidUsuario: docs[index].id),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // === 👤 VISTA DE PERFIL REAL ===
+  Widget _buildPerfilRealView(String? uid) {
+    if (uid == null) return const Center(child: Text("Usuario no autenticado."));
+
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (!snapshot.hasData || !snapshot.data!.exists) {
+          return const Center(child: Text("No se encontraron los datos de tu perfil."));
+        }
+
+        Map<String, dynamic> datos = snapshot.data!.data() as Map<String, dynamic>;
+        
+        String nombre = datos['nombreCompleto'] ?? datos['nombre'] ?? 'Usuario Mingle';
+        String usuario = datos['usuario'] ?? 'sin_usuario';
+        String bio = datos['bio'] ?? '';
+        
+        String insta = datos['instagram'] ?? '';
+        String tiktok = datos['tiktok'] ?? '';
+        String pin = datos['pinterest'] ?? '';
+        String xTwitter = datos['x'] ?? '';
+        String fb = datos['facebook'] ?? '';
+        String otros = datos['otros_links'] ?? '';
+
+        List<String> seguidoresList = List<String>.from(datos['seguidores'] ?? []);
+        List<String> seguidosList = List<String>.from(datos['seguidos'] ?? []);
+
+        return SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [violetaMingle, rosaNeon], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    borderRadius: BorderRadius.circular(28),
+                  ),
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          CircleAvatar(
+                            radius: 36,
+                            backgroundColor: Colors.white24,
+                            child: Text(_obtenerIniciales(nombre), style: const TextStyle(fontSize: 28, color: Colors.white, fontWeight: FontWeight.bold)),
+                          ),
+                          Row(
+                            children: [
+                              ElevatedButton(
+                                onPressed: () => Navigator.pushNamed(context, '/editar_perfil'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.white.withAlpha(51),
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                                child: const Text("Editar perfil", style: TextStyle(color: Colors.white, fontSize: 12)),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton(
+                                icon: const Icon(Icons.logout_rounded, color: Colors.white, size: 22),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: Colors.white.withAlpha(38),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                                onPressed: () async {
+                                  await FirebaseAuth.instance.signOut();
+                                  if (!mounted) return; 
+                                  Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+                                },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Text(nombre, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+                      Text("@$usuario", style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                      if (bio.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(bio, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                      ],
+                      if (insta.isNotEmpty || tiktok.isNotEmpty || pin.isNotEmpty || xTwitter.isNotEmpty || fb.isNotEmpty || otros.isNotEmpty) ...[
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            if (insta.isNotEmpty) _buildSocialIcon(Icons.camera_alt_outlined, () => _abrirEnlace(insta)),
+                            if (tiktok.isNotEmpty) _buildSocialIcon(Icons.music_note_outlined, () => _abrirEnlace(tiktok)),
+                            if (pin.isNotEmpty) _buildSocialIcon(Icons.push_pin_outlined, () => _abrirEnlace(pin)),
+                            if (xTwitter.isNotEmpty) _buildSocialIcon(Icons.close_rounded, () => _abrirEnlace(xTwitter)),
+                            if (fb.isNotEmpty) _buildSocialIcon(Icons.facebook_outlined, () => _abrirEnlace(fb)),
+                            if (otros.isNotEmpty) _buildSocialIcon(Icons.link_outlined, () => _abrirEnlace(otros)),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _buildMetricItem("0", "Posts", null),
+                          Container(width: 1, height: 24, color: Colors.white30),
+                          _buildMetricItem(
+                            seguidoresList.length.toString(), 
+                            "Seguidores", 
+                            () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => ListaUsuariosScreen(
+                                    titulo: "Seguidores",
+                                    uids: seguidoresList,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          Container(width: 1, height: 24, color: Colors.white30),
+                          _buildMetricItem(
+                            seguidosList.length.toString(), 
+                            "Siguiendo", 
+                            () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => ListaUsuariosScreen(
+                                    titulo: "Siguiendo",
+                                    uids: seguidosList,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      )
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSocialIcon(IconData icono, VoidCallback accion) {
+    return InkWell(
+      onTap: accion,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: Colors.white.withAlpha(51),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icono, color: Colors.white, size: 18),
+      ),
+    );
+  }
+
+  Widget _buildMetricItem(String val, String title, [VoidCallback? onTap]) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Column(
+          children: [
+            Text(val, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(title, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+}
