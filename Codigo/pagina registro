@@ -16,7 +16,6 @@ class _RegistroScreenState extends State<RegistroScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
-
   bool _estaCargando = false;
 
   @override
@@ -49,28 +48,38 @@ class _RegistroScreenState extends State<RegistroScreen> {
     });
 
     try {
-      UserCredential credenciales = await FirebaseAuth.instance
-          .createUserWithEmailAndPassword(email: email, password: password);
+      // 1. VALIDACIÓN DE USUARIO ÚNICO EN FIRESTORE (En la colección 'users')
+      final consultaUsuario = await FirebaseFirestore.instance
+          .collection('users')
+          .where('usuario', isEqualTo: usuario)
+          .get();
 
+      if (consultaUsuario.docs.isNotEmpty) {
+        _mostrarError("El nombre de usuario ya está en uso. Por favor, intentá con otro.");
+        return;
+      }
+
+      // 2. CREACIÓN DE USUARIO EN FIREBASE AUTH
+      UserCredential userCredential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      // 3. GUARDADO DE PERFIL EN FIRESTORE
       await FirebaseFirestore.instance
-          .collection('usuarios')
-          .doc(credenciales.user!.uid)
+          .collection('users')
+          .doc(userCredential.user!.uid)
           .set({
-        'uid': credenciales.user!.uid,
-        'nombre': nombre,
+        'nombreCompleto': nombre,
         'usuario': usuario,
         'email': email,
-        'bio': '',
-        'fotoPerfil': '',
-        'seguidores': [],
-        'seguidos': [],
-        'fechaCreacion': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
       });
 
-      // sesión local
+      // 4. INICIALIZACIÓN DE SESIÓN LOCAL Y NAVEGACIÓN
       UsuarioSesion.inicializarVacio(nombre, usuario);
 
-      // limpia el historial de pantallas
       if (mounted) {
         Navigator.pushNamedAndRemoveUntil(
           context,
@@ -178,12 +187,11 @@ class _RegistroScreenState extends State<RegistroScreen> {
                   _buildTextField("••••••••", Icons.lock_outline, true, _passwordController),
                   const SizedBox(height: 24),
                   
-                  // Botón Conectado a Firebase
                   Container(
                     width: double.infinity,
                     height: 56,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [rosaNeon, violetaMingle]),
+                      gradient: const LinearGradient(colors: [rosaNeon, violetaMingle]),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: ElevatedButton(
